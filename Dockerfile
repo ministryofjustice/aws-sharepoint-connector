@@ -1,4 +1,4 @@
-FROM ghcr.io/ministryofjustice/analytical-platform-airflow-python-base:1.60.0@sha256:0a1c41eeda51c3b72d4c381f33c38e6314df579b850259b73d2b95cd13e88365
+FROM ghcr.io/ministryofjustice/analytical-platform-airflow-python-base:1.63.0@sha256:8e77cc9db69c37d106f75e38267faf2a279eedfd99b5dcde93a8cb7ab76ac7c7
 
 WORKDIR /opt/analyticalplatform
 
