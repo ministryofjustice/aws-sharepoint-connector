@@ -136,7 +136,16 @@ class TestEngines:
             exclude_ext=["xlsx"],
         )
 
-    def test_upload_sharepoint_validate_plan_valid(self, s3: S3Client) -> None:
+    @pytest.mark.parametrize(
+        ("source", "destination"),
+        [
+            ("reports/2026/file.csv", "path/to/file.csv"),
+            ("file2.csv", "file2.csv"),
+        ],
+    )
+    def test_upload_sharepoint_validate_plan_valid(
+        self, source: str, destination: str, s3: S3Client
+    ) -> None:
         """Test that validate_plan does not error on valid plans."""
         upload_sp_engine = self.setup_engine("sharepoint", s3)
 
@@ -146,9 +155,7 @@ class TestEngines:
             patch.object(S3Connector, "check_object_exists"),
             patch.object(SharePointConnector, "check_object_exists"),
         ):
-            upload_sp_engine._validate_plan(
-                source="reports/2026/file.csv", destination="path/to/file.csv"
-            )
+            upload_sp_engine._validate_plan(source, destination)
         assert True  #  No exceptions raised
 
     @pytest.mark.parametrize(

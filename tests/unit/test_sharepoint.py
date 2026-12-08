@@ -1174,6 +1174,34 @@ def test_upload_stream_in_chunks_success() -> None:
     assert mock_put.call_args[1]["data"] == payload
 
 
+def test_upload_stream_in_chunks_logs_only_new_progress_bands(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Multiple chunks in the same 10% band produce only one progress message."""
+    payload = b"01234567890123456789"
+    connector = make_connector()
+
+    with (
+        caplog.at_level(logging.INFO, logger="s3-sharepoint"),
+        patch("aws_sharepoint_connector.sharepoint.CHUNK_SIZE", 1),
+        patch(
+            "aws_sharepoint_connector.sharepoint.requests.Session.get",
+            return_value=utils.mock_get_next_start_response(0, len(payload)),
+        ),
+        patch(
+            "aws_sharepoint_connector.sharepoint.requests.Session.put",
+            return_value=utils.mock_session_put_response(),
+        ) as mock_put,
+    ):
+        connector.upload_stream_in_chunks(BytesIO(payload), len(payload))
+
+    assert [c.kwargs["data"] for c in mock_put.call_args_list] == [
+        bytes([byte]) for byte in payload
+    ]
+    assert "SharePoint chunk upload progress: 2/20 bytes (10%)." in caplog.text
+    assert "SharePoint chunk upload progress: 3/20 bytes (15%)." not in caplog.text
+
+
 def test_upload_stream_in_chunks_empty(caplog: pytest.LogCaptureFixture) -> None:
     """Test that an empty file is skipped for upload."""
     payload = b""

@@ -60,16 +60,20 @@ def test_get_azure_token_error(exception: Exception) -> None:
         )
 
 
-def test_get_drive_id_success() -> None:
+@pytest.mark.parametrize(
+    ("library", "expected_id"),
+    [(SP_LIBRARY, "fake-drive-id"), ("Other Library", "other-drive-id")],
+)
+def test_get_drive_id_success(library: str, expected_id: str) -> None:
     """Test that get_drive_id returns the correct drive ID."""
     headers = {"Authorization": "Bearer fake-token"}
 
     with patch(
         "requests.get", return_value=utils.mock_drive_id_response("complete")
     ) as mock_get:
-        drive_id = auth.get_drive_id(SP_SITE_ID, SP_LIBRARY, headers)
+        drive_id = auth.get_drive_id(SP_SITE_ID, library, headers)
 
-    assert drive_id == "fake-drive-id"
+    assert drive_id == expected_id
     assert mock_get.call_count == 1
     assert (
         mock_get.call_args[0][0]
