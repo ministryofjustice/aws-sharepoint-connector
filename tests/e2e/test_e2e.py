@@ -1,9 +1,11 @@
 """E2E tests for create_engine() + engine.copy(): write to S3 and SharePoint."""
 
+from __future__ import annotations
+
 from math import ceil
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
-import boto3
 import pytest
 from botocore.exceptions import ClientError
 from requests import Response
@@ -11,6 +13,9 @@ from requests import Response
 from aws_sharepoint_connector.exceptions import InvalidPathError, ProcessingError
 from aws_sharepoint_connector.main import create_engine
 from tests import test_utils as utils
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
 
 
 def create_test_data(size_mb: int) -> bytes:
@@ -28,7 +33,7 @@ def build_binary_response(content: bytes) -> Response:
 
 
 @pytest.mark.parametrize("file_count", [1, 6])
-def test_e2e_write_to_s3(file_count: int, s3: boto3.client) -> None:
+def test_e2e_write_to_s3(file_count: int, s3: S3Client) -> None:
     """E2E test: download from SharePoint and upload to S3 for 1 and 6 files."""
     sp_domain = utils.SP_DOMAIN
     sp_site = utils.SP_SITE
@@ -89,7 +94,7 @@ def test_e2e_write_to_s3(file_count: int, s3: boto3.client) -> None:
         assert result.target_url == f"s3://{s3_bucket}/{plan['destination']}"
 
 
-def test_e2e_write_to_sharepoint(s3: boto3.client) -> None:
+def test_e2e_write_to_sharepoint(s3: S3Client) -> None:
     """E2E test: download from S3 and upload to SharePoint, including empty files."""
     sp_domain = utils.SP_DOMAIN
     sp_site = utils.SP_SITE
@@ -197,14 +202,14 @@ def test_e2e_write_to_sharepoint(s3: boto3.client) -> None:
         )
 
 
-def _assert_s3_object_absent(s3: boto3.client, bucket: str, key: str) -> None:
+def _assert_s3_object_absent(s3: S3Client, bucket: str, key: str) -> None:
     """Assert that an S3 object does not exist."""
     with pytest.raises(ClientError):
         s3.get_object(Bucket=bucket, Key=key)
 
 
 def test_e2e_write_to_s3_validation_failure_raises_and_writes_nothing(
-    s3: boto3.client,
+    s3: S3Client,
 ) -> None:
     """A missing SharePoint source aborts copy before anything is written to S3."""
     sp_domain = utils.SP_DOMAIN
@@ -239,7 +244,7 @@ def test_e2e_write_to_s3_validation_failure_raises_and_writes_nothing(
 
 
 def test_e2e_write_to_s3_mid_batch_failure_preserves_prior_and_stops(
-    s3: boto3.client,
+    s3: S3Client,
 ) -> None:
     """A mid-batch failure keeps the first transfer and blocks the failing one."""
     sp_domain = utils.SP_DOMAIN
@@ -285,7 +290,7 @@ def test_e2e_write_to_s3_mid_batch_failure_preserves_prior_and_stops(
 
 
 def test_e2e_write_to_sharepoint_validation_failure_raises_and_uploads_nothing(
-    s3: boto3.client,
+    s3: S3Client,
 ) -> None:
     """A missing S3 source aborts copy before any SharePoint upload occurs."""
     sp_domain = utils.SP_DOMAIN
@@ -337,7 +342,7 @@ def test_e2e_copy_rejects_unsafe_paths(
     destination: str,
     archive_folder: str,
     source_handling: str,
-    s3: boto3.client,
+    s3: S3Client,
 ) -> None:
     """Copy rejects traversal/absolute paths before any network interaction."""
     utils.create_bucket("my-destination-bucket", s3)

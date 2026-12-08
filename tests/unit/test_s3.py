@@ -1,10 +1,11 @@
 """Unit tests for the s3 module."""
 
+from __future__ import annotations
+
 from datetime import UTC, datetime
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from unittest.mock import patch
 
-import boto3
 import pytest
 from botocore.exceptions import BotoCoreError, ClientError
 from freezegun import freeze_time
@@ -14,12 +15,15 @@ from aws_sharepoint_connector.output_models import FileObject
 from aws_sharepoint_connector.s3 import S3Connector
 from tests import test_utils as utils
 
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
+
 S3_BUCKET = utils.S3_BUCKET  # "my-source-bucket"
 S3_KEY = utils.S3_KEY  # "path/to/file1.csv"
 
 
 @pytest.fixture(autouse=True, name="connector")
-def fixture_connector(s3: boto3.client) -> S3Connector:
+def fixture_connector(s3: S3Client) -> S3Connector:
     """Provide a S3Connector instance with the mocked s3 client."""
     return S3Connector(client=s3, bucket=S3_BUCKET)
 
@@ -119,13 +123,13 @@ def test_set_archive_key(connector: S3Connector) -> None:
         ),
     ],
 )
-def test_list_objects_success(  # noqa: PLR0913, PLR0917
+def test_list_objects_success(
     prefixes: list[str] | None,
     include_ext: list[str] | None,
     exclude_ext: list[str] | None,
     expected_keys: list[str],
     connector: S3Connector,
-    s3: boto3.client,
+    s3: S3Client,
 ) -> None:
     """list_objects returns all keys in the bucket."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -148,7 +152,7 @@ def test_list_objects_success(  # noqa: PLR0913, PLR0917
 
 def test_list_objects_returns_file_object_metadata(
     connector: S3Connector,
-    s3: boto3.client,
+    s3: S3Client,
 ) -> None:
     """list_objects returns the expected file metadata."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -181,7 +185,7 @@ def test_list_objects_returns_file_object_metadata(
         assert updated_file == updated_expected_file
 
 
-def test_list_objects_empty_bucket(connector: S3Connector, s3: boto3.client) -> None:
+def test_list_objects_empty_bucket(connector: S3Connector, s3: S3Client) -> None:
     """list_objects returns an empty list for a bucket with no objects."""
     utils.create_bucket(S3_BUCKET, s3)
     connector = S3Connector(client=s3, bucket=S3_BUCKET)
@@ -189,7 +193,7 @@ def test_list_objects_empty_bucket(connector: S3Connector, s3: boto3.client) -> 
 
 
 def test_list_objects_skips_folder_markers(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """list_objects excludes zero-byte S3 folder-marker keys ending in '/'."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -199,7 +203,7 @@ def test_list_objects_skips_folder_markers(
 
 
 def test_list_objects_extension_filter_is_case_insensitive(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """list_objects matches extensions regardless of case."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -211,7 +215,7 @@ def test_list_objects_extension_filter_is_case_insensitive(
 
 
 def test_list_objects_key_without_extension(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """A key with no extension is excluded by include and kept by exclude filters."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -226,7 +230,7 @@ def test_list_objects_key_without_extension(
     ]
 
 
-def test_list_objects_pagination(connector: S3Connector, s3: boto3.client) -> None:
+def test_list_objects_pagination(connector: S3Connector, s3: S3Client) -> None:
     """list_objects follows pagination to return all keys across multiple pages."""
     utils.create_bucket(S3_BUCKET, s3)
     page1 = {
@@ -263,7 +267,7 @@ def test_list_objects_pagination(connector: S3Connector, s3: boto3.client) -> No
     ],
 )
 def test_list_objects_error(
-    exception: Exception, connector: S3Connector, s3: boto3.client
+    exception: Exception, connector: S3Connector, s3: S3Client
 ) -> None:
     """list_objects raises ProcessingError when the S3 request fails."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -282,7 +286,7 @@ def test_list_objects_error(
 
 
 def test_download_from_s3_returns_file_content(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """Download returns the same bytes that were stored in S3."""
     expected = b"Column1,Column2\nValue1,10\nValue2,20\n"
@@ -300,7 +304,7 @@ def test_download_from_s3_returns_file_content(
     ],
 )
 def test_download_from_s3_error(
-    connector: S3Connector, exception: Exception, s3: boto3.client
+    connector: S3Connector, exception: Exception, s3: S3Client
 ) -> None:
     """download_from_s3 raises ProcessingError with context when S3 client raises."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -313,9 +317,7 @@ def test_download_from_s3_error(
         connector.download_from_s3()
 
 
-def test_upload_to_s3_writes_file_content(
-    connector: S3Connector, s3: boto3.client
-) -> None:
+def test_upload_to_s3_writes_file_content(connector: S3Connector, s3: S3Client) -> None:
     """Upload writes bytes that can be read back from S3 unchanged."""
     data = b"name,score\nalice,100\nbob,95\n"
     utils.create_bucket(S3_BUCKET, s3)
@@ -335,7 +337,7 @@ def test_upload_to_s3_writes_file_content(
     ],
 )
 def test_upload_to_s3_error(
-    connector: S3Connector, exception: Exception, s3: boto3.client
+    connector: S3Connector, exception: Exception, s3: S3Client
 ) -> None:
     """upload_to_s3 raises ProcessingError if S3 client raises an error."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -353,7 +355,7 @@ def test_upload_to_s3_error(
 def test_verify_uploaded_object_success(
     verify_type: Literal["destination", "archive"],
     connector: S3Connector,
-    s3: boto3.client,
+    s3: S3Client,
 ) -> None:
     """verify_uploaded_object completes successfully when object size matches."""
     data = b"test data"
@@ -372,7 +374,7 @@ def test_verify_uploaded_object_success(
 
 
 def test_verify_uploaded_object_size_mismatch(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """verify_uploaded_object raises FileSizeMismatchError if size does not match."""
     data = b"test data"
@@ -389,9 +391,7 @@ def test_verify_uploaded_object_size_mismatch(
         )
 
 
-def test_verify_uploaded_object_not_found(
-    connector: S3Connector, s3: boto3.client
-) -> None:
+def test_verify_uploaded_object_not_found(connector: S3Connector, s3: S3Client) -> None:
     """verify_uploaded_object raises ProcessingError if the object does not exist."""
     utils.create_bucket(S3_BUCKET, s3)
 
@@ -402,7 +402,7 @@ def test_verify_uploaded_object_not_found(
 
 
 def test_verify_uploaded_object_archive_key_not_set(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """verify_uploaded_object raises ProcessingError if archive_key is not set."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -413,7 +413,7 @@ def test_verify_uploaded_object_archive_key_not_set(
         connector.verify_uploaded_object(expected_size=10, verify_type="archive")
 
 
-def test_archive_object_success(connector: S3Connector, s3: boto3.client) -> None:
+def test_archive_object_success(connector: S3Connector, s3: S3Client) -> None:
     """archive_object copies to archive key and deletes the original key."""
     data = b"archived data"
     archive_key = "archive/path/to/file1.csv"
@@ -428,7 +428,7 @@ def test_archive_object_success(connector: S3Connector, s3: boto3.client) -> Non
     assert [file.path for file in connector.list_objects()] == [archive_key]
 
 
-def test_archive_object_copy_error(connector: S3Connector, s3: boto3.client) -> None:
+def test_archive_object_copy_error(connector: S3Connector, s3: S3Client) -> None:
     """archive_object wraps copy failures in ProcessingError."""
     archive_key = "archive/path/to/file1.csv"
     utils.create_bucket(S3_BUCKET, s3)
@@ -455,7 +455,7 @@ def test_archive_object_copy_error(connector: S3Connector, s3: boto3.client) -> 
     assert archive_key not in [file.path for file in files]
 
 
-def test_archive_object_delete_error(connector: S3Connector, s3: boto3.client) -> None:
+def test_archive_object_delete_error(connector: S3Connector, s3: S3Client) -> None:
     """archive_object wraps delete failures in ProcessingError."""
     archive_key = "archive/path/to/file1.csv"
     data = b"source"
@@ -483,15 +483,13 @@ def test_archive_object_delete_error(connector: S3Connector, s3: boto3.client) -
     assert archive_key in [file.path for file in files]
 
 
-def test_check_bucket_exists_success(connector: S3Connector, s3: boto3.client) -> None:
+def test_check_bucket_exists_success(connector: S3Connector, s3: S3Client) -> None:
     """check_bucket_exists does not raise when the bucket is accessible."""
     utils.create_bucket(S3_BUCKET, s3)
     connector.check_bucket_exists()  # should not raise
 
 
-def test_check_bucket_exists_not_found(
-    connector: S3Connector, s3: boto3.client
-) -> None:
+def test_check_bucket_exists_not_found(connector: S3Connector, s3: S3Client) -> None:
     """check_bucket_exists raises ProcessingError when the bucket does not exist."""
     connector = S3Connector(client=s3, bucket="non-existent-bucket")
     with pytest.raises(ProcessingError, match="does not exist"):
@@ -499,7 +497,7 @@ def test_check_bucket_exists_not_found(
 
 
 def test_check_bucket_exists_no_such_bucket_code(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """NoSuchBucket should map to a clear does-not-exist ProcessingError."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -518,7 +516,7 @@ def test_check_bucket_exists_no_such_bucket_code(
 
 
 def test_check_bucket_exists_access_denied(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """check_bucket_exists raises ProcessingError with an IAM hint on a 403 response."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -536,7 +534,7 @@ def test_check_bucket_exists_access_denied(
 
 
 def test_check_bucket_exists_generic_client_error(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """check_bucket_exists raises ProcessingError with message for unknown codes."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -555,7 +553,7 @@ def test_check_bucket_exists_generic_client_error(
 
 
 def test_check_bucket_exists_botocore_error(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """check_bucket_exists raises ProcessingError when a BotoCoreError occurs."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -566,7 +564,7 @@ def test_check_bucket_exists_botocore_error(
         connector.check_bucket_exists()
 
 
-def test_check_object_exists_success(connector: S3Connector, s3: boto3.client) -> None:
+def test_check_object_exists_success(connector: S3Connector, s3: S3Client) -> None:
     """check_object_exists does not raise when the object is accessible."""
     utils.create_bucket(S3_BUCKET, s3)
     s3.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"data")
@@ -574,9 +572,7 @@ def test_check_object_exists_success(connector: S3Connector, s3: boto3.client) -
     connector.check_object_exists()  # should not raise
 
 
-def test_check_object_exists_not_found(
-    connector: S3Connector, s3: boto3.client
-) -> None:
+def test_check_object_exists_not_found(connector: S3Connector, s3: S3Client) -> None:
     """check_object_exists raises ProcessingError when the object does not exist."""
     utils.create_bucket(S3_BUCKET, s3)
     connector.set_key("missing/key.csv")
@@ -585,7 +581,7 @@ def test_check_object_exists_not_found(
 
 
 def test_check_object_exists_no_such_key_code(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """NoSuchKey should map to a clear does-not-exist ProcessingError."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -605,7 +601,7 @@ def test_check_object_exists_no_such_key_code(
 
 
 def test_check_object_exists_access_denied(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """check_object_exists raises ProcessingError with an IAM hint on a 403 response."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -624,7 +620,7 @@ def test_check_object_exists_access_denied(
 
 
 def test_check_object_exists_generic_client_error(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """check_object_exists raises ProcessingError with message for unknown codes."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -644,7 +640,7 @@ def test_check_object_exists_generic_client_error(
 
 
 def test_check_object_exists_botocore_error(
-    connector: S3Connector, s3: boto3.client
+    connector: S3Connector, s3: S3Client
 ) -> None:
     """check_object_exists raises ProcessingError when a BotoCoreError occurs."""
     utils.create_bucket(S3_BUCKET, s3)
@@ -656,7 +652,7 @@ def test_check_object_exists_botocore_error(
         connector.check_object_exists()
 
 
-def test_delete_object_success(connector: S3Connector, s3: boto3.client) -> None:
+def test_delete_object_success(connector: S3Connector, s3: S3Client) -> None:
     """delete_object removes the current S3 key without raising."""
     utils.create_bucket(S3_BUCKET, s3)
     s3.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"data")
@@ -676,7 +672,7 @@ def test_delete_object_success(connector: S3Connector, s3: boto3.client) -> None
     ],
 )
 def test_delete_object_error(
-    connector: S3Connector, exception: Exception, s3: boto3.client
+    connector: S3Connector, exception: Exception, s3: S3Client
 ) -> None:
     """delete_object raises ProcessingError when the S3 client delete call fails."""
     utils.create_bucket(S3_BUCKET, s3)

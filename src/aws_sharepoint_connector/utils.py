@@ -104,7 +104,7 @@ def request_with_retry(
     url: str,
     *,
     max_attempts: int = 3,
-    **kwargs: Any,  # noqa: ANN401
+    **kwargs: Any,
 ) -> requests.Response:
     """Issue a request with bounded retries and linear backoff.
 

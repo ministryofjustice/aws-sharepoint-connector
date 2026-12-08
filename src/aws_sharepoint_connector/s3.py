@@ -1,7 +1,7 @@
 """S3 connector for handling interactions with Amazon S3."""
 
 from pathlib import PurePosixPath
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,6 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from aws_sharepoint_connector.exceptions import FileSizeMismatchError, ProcessingError
 from aws_sharepoint_connector.output_models import FileObject
 from aws_sharepoint_connector.utils import normalise_extension, setup_logger
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
+else:
+    # Pydantic evaluates this field at runtime, where the stubs may not be installed.
+    S3Client = Any
 
 log = setup_logger()
 
@@ -18,7 +24,7 @@ class S3Connector(BaseModel):
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    client: Any  # boto3 client; typed as Any because boto3.client is a factory function
+    client: S3Client
     bucket: str
     key: str = Field(default="", init=False)
     archive_key: str = Field(default="", init=False)
@@ -31,7 +37,7 @@ class S3Connector(BaseModel):
         """Set the S3 object key for the archive file operation."""
         self.archive_key = archive_key
 
-    def list_objects(  # noqa: C901
+    def list_objects(
         self,
         prefixes: list[str] | None = None,
         include_ext: list[str] | None = None,
@@ -133,7 +139,7 @@ class S3Connector(BaseModel):
         log.info("Downloading object from S3: s3://%s/%s", self.bucket, self.key)
         try:
             obj = self.client.get_object(Bucket=self.bucket, Key=self.key)
-            return obj["Body"].read()  # type: ignore[no-any-return]
+            return obj["Body"].read()
         except (BotoCoreError, ClientError) as exc:
             err = f"Failed to download s3://{self.bucket}/{self.key}: {exc}"
             raise ProcessingError(err) from exc
@@ -286,9 +292,10 @@ class S3Connector(BaseModel):
 
         """
         try:
-            copy_source = {"Bucket": self.bucket, "Key": self.key}
             self.client.copy_object(
-                Bucket=self.bucket, CopySource=copy_source, Key=self.archive_key
+                Bucket=self.bucket,
+                CopySource={"Bucket": self.bucket, "Key": self.key},
+                Key=self.archive_key,
             )
             self.verify_uploaded_object(
                 expected_size=content_size, verify_type="archive"

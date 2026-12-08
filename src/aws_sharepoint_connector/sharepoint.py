@@ -58,7 +58,7 @@ class SharePointConnector(BaseModel):
     file_path: str = Field(default="", init=False)
     archive_url: str = Field(default="", init=False)
 
-    def model_post_init(self, _: Any) -> None:  # noqa: ANN401
+    def model_post_init(self, _: Any) -> None:
         """Post-initialization to set up SharePoint-specific attributes."""
         self.set_graph_headers()
         self.set_drive_id()
@@ -233,7 +233,7 @@ class SharePointConnector(BaseModel):
         encoded_path = quote(archive_path, safe="/")
         self.archive_url = f"https://graph.microsoft.com/v1.0/drives/{self.drive_id}/root:/{encoded_path}:/content"
 
-    def list_files(  # noqa: C901
+    def list_files(
         self,
         folders: list[str] | None = None,
         include_ext: list[str] | None = None,
@@ -604,7 +604,7 @@ not found in SharePoint."
         }
         return session.put(self.upload_url, headers=h, data=data, timeout=(10, 300))
 
-    def upload_stream_in_chunks(  # noqa: C901
+    def upload_stream_in_chunks(
         self,
         file: BytesIO,
         file_size: int,

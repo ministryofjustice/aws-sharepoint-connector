@@ -1,10 +1,10 @@
 [build-system]
-requires = ["uv_build>=0.11.24,<0.12"]
+requires = ["uv_build>=0.11.24,<0.14"]
 build-backend = "uv_build"
 
 [project]
 name = "aws-sharepoint-connector"
-version = "1.10.1"
+version = "1.10.3"
 description = "Provides a connector via Graph API between AWS and SharePoint"
 authors = [
     { name = "Philip Sinfield"},
@@ -25,11 +25,14 @@ Repository = "https://github.com/ministryofjustice/aws-sharepoint-connector"
 
 [dependency-groups]
 dev = [
-    "freezegun>=1.5.5",
+    "bandit>=1.9.4",
+    "boto3-stubs[s3]>=1.44.15",
+    "detect-secrets>=1.5.0",
     "mypy>=2.4.1",
-    "pre-commit>=4.7.0",
+    "prek>=0.5.12",
     "ruff>=0.16.0",
     "types-requests>=2.33.0.20260503",
+    "yamllint>=1.38.0",
 ]
 package = [
     "packaging>=26.2",
@@ -38,13 +41,13 @@ package = [
     "typer>=0.26.8",
 ]
 test = [
+    "freezegun>=1.5.5",
     "moto>=5.2.4",
     "pandas>=3.0.2",
     "pytest>=9.1.1",
     "pytest-cov>=7.0.0",
 
 ]
-
 [tool.uv]
 package = true
 exclude-newer = "7 days"
@@ -55,51 +58,41 @@ where = ["src", "."]
 [tool.mypy]
 strict = true
 disallow_untyped_defs = true
-exclude = "migrations|dist|build|typings"
+exclude = ["migrations", "dist", "build", "typings", "tests"]
 explicit_package_bases = true
 warn_unused_ignores = true
 show_error_codes = true
 mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = "botocore.exceptions"
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-addopts = "--cov=src --cov=scripts --cov-report=term-missing --cov-report=xml"
+addopts = "--cov=src --cov-report=term-missing --cov-fail-under=95"
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.coverage.report]
+show_missing = true
+include_namespace_packages = true
+
 
 [tool.ruff.lint]
-select = ["ALL"]
-# Remove warnings
-ignore = [
-    "CPY001", # Missing copyright notice
-    "D203", # 1 blank line required before class docstring
-    "D213", # Multi-line docstring summary should start at the second line
-    "COM812", # Trailing comma missing
-    "T201", # No print statements
-]
+extend-select = ["E", "B", "UP", "SIM", "I", "PT", "RUF"]
+ignore = ["E501"]
 
-[tool.ruff.lint.per-file-ignores]
-"tests/*" = [
-    "ARG", # some arguments are unused in tests functions but useful (e.g. mocks)
-    "PLR2004", # hardcoded test data is OK for tests
-    "S101", # asserts are OK for tests
-    "SLF001" # accessing private members is OK for tests
-]
 
 [tool.lint.ruff.pydocstyle]
 convention = "google"
-
-[tool.lint.ruff.isort]
-known-first-party = ["src"]
 
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
 skip-magic-trailing-comma = false
 line-ending = "auto"
-
-[tool.lint.bandit]
-skips = [
-    "B101", # assert used
-]
 
 [tool.semantic_release]
 assets = []

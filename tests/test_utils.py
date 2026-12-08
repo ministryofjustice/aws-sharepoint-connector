@@ -1,16 +1,20 @@
 """Utility functions and fixtures for unit tests."""
 
+from __future__ import annotations
+
 import json
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from unittest.mock import Mock, patch
 
-import boto3
 from azure.core.credentials import AccessToken
 from requests import Response
 
 from aws_sharepoint_connector.config import S3Bucket, SharePointLibrary
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
 
 SP_DOMAIN = "organisation.sharepoint.com"
 SP_SITE = "analytics-site"
@@ -35,7 +39,7 @@ def make_s3_bucket(bucket: str = S3_BUCKET) -> S3Bucket:
     return S3Bucket(bucket=bucket)
 
 
-def create_bucket(bucket_name: str, s3: boto3.client) -> None:
+def create_bucket(bucket_name: str, s3: S3Client) -> None:
     """Create a mocked S3 bucket in eu-west-2."""
     s3.create_bucket(
         Bucket=bucket_name,
@@ -59,7 +63,7 @@ def build_response(
 def mock_get_token(_: str) -> AccessToken:
     """Mock get_token for ClientSecretCredential."""
     return AccessToken(
-        token="fake-token",  # noqa: S106  # nosec: B106
+        token="fake-token",  # nosec: B106
         expires_on=9999999999,
     )
 

@@ -1,14 +1,20 @@
 """Pytest fixtures for testing the AWS SharePoint Connector."""
 
+from __future__ import annotations
+
 from collections.abc import Generator
+from typing import TYPE_CHECKING
 
 import boto3
 import pytest
 from moto import mock_aws
 
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
+
 
 @pytest.fixture(name="s3")
-def mock_s3() -> Generator[boto3.client]:
+def mock_s3() -> Generator[S3Client]:
     """Return a mocked s3 client."""
     with mock_aws():
         yield boto3.client("s3", region_name="eu-west-2")

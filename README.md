@@ -225,6 +225,9 @@ Install from PyPI using your preferred package manager:
 pip install aws-sharepoint-connector
 ```
 
+For S3 client type checking, also install `boto3-stubs[s3]` in your development
+environment.
+
 #### Poetry
 
 ```bash
