@@ -2,7 +2,8 @@
 
 import typing
 from email.message import Message
-from urllib.error import HTTPError
+from json import JSONDecodeError
+from urllib.error import HTTPError, URLError
 
 import pytest
 from typer import BadParameter
@@ -143,14 +144,59 @@ def test_check_test_version_exists_echoes_false_when_release_missing(
     assert capsys.readouterr().out.strip() == "false"
 
 
-def test_check_test_version_exists_echoes_false_when_request_errors(
+def test_check_test_version_exists_echoes_false_when_package_missing(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Check command outputs false when fetching release data fails."""
+    """A missing package is reported as an absent version."""
     monkeypatch.setattr("scripts.versioning.urllib.request.urlopen", fake_urlopen_404)
     check_test_version_exists(version="1.4.0")
     assert capsys.readouterr().out.strip() == "false"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        HTTPError("https://test.pypi.org", 500, "Server Error", Message(), None),
+        URLError("network unavailable"),
+    ],
+)
+def test_check_test_version_exists_propagates_request_errors(
+    error: HTTPError | URLError,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Request failures must not be reported as a missing release."""
+
+    def fail_urlopen(*_: object, **__: object) -> None:
+        raise error
+
+    monkeypatch.setattr("scripts.versioning.urllib.request.urlopen", fail_urlopen)
+    with pytest.raises(type(error)):
+        check_test_version_exists(version="1.4.0")
+    assert capsys.readouterr().out == ""
+
+
+def test_check_test_version_exists_propagates_invalid_json(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Malformed responses must not be reported as a missing release."""
+    monkeypatch.setattr("scripts.versioning.urllib.request.urlopen", fake_urlopen)
+
+    def fail_json_load(_: object) -> None:
+        raise JSONDecodeError("Invalid JSON", "", 0)
+
+    monkeypatch.setattr("scripts.versioning.json.load", fail_json_load)
+    with pytest.raises(JSONDecodeError):
+        check_test_version_exists(version="1.4.0")
+    assert capsys.readouterr().out == ""
+
+
+def test_check_test_version_exists_rejects_invalid_url() -> None:
+    """Invalid URLs must not be reported as a missing release."""
+    with pytest.raises(ValueError, match="URL must start with"):
+        check_test_version_exists(version="1.4.0", url="invalid")
 
 
 def test_check_test_version_exists_raises_when_version_missing() -> None:
