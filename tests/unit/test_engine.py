@@ -1,9 +1,11 @@
 """Unit tests for the engine module."""
 
+from __future__ import annotations
+
 from dataclasses import FrozenInstanceError
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
-import boto3
 import pytest
 
 from aws_sharepoint_connector import engine
@@ -17,6 +19,9 @@ from aws_sharepoint_connector.output_models import FileObject
 from aws_sharepoint_connector.s3 import S3Connector
 from aws_sharepoint_connector.sharepoint import SharePointConnector
 from tests import test_utils as utils
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
 
 SP_FILE_PATH = utils.SP_FILE_PATH
 SP_FILE_NAME = utils.SP_FILE_NAME
@@ -76,7 +81,7 @@ class TestEngines:
     """Unit tests for the UploadToSharePointEngine and UploadToS3Engine classes."""
 
     def setup_engine(
-        self, engine_to_use: str, s3: boto3.client
+        self, engine_to_use: str, s3: S3Client
     ) -> engine.UploadToSharePointEngine | engine.UploadToS3Engine:
         """Set up the engine for testing."""
         if engine_to_use == "sharepoint":
@@ -96,7 +101,7 @@ class TestEngines:
         err = "Invalid engine type specified: expected 'sharepoint' or 's3'"
         raise ValueError(err)
 
-    def test_upload_sharepoint_list_source_files(self, s3: boto3.client) -> None:
+    def test_upload_sharepoint_list_source_files(self, s3: S3Client) -> None:
         """list_source_files returns all S3 object keys from the source bucket."""
         with patch.object(
             S3Connector,
@@ -131,7 +136,7 @@ class TestEngines:
             exclude_ext=["xlsx"],
         )
 
-    def test_upload_sharepoint_validate_plan_valid(self, s3: boto3.client) -> None:
+    def test_upload_sharepoint_validate_plan_valid(self, s3: S3Client) -> None:
         """Test that validate_plan does not error on valid plans."""
         upload_sp_engine = self.setup_engine("sharepoint", s3)
 
@@ -159,7 +164,7 @@ class TestEngines:
         self,
         object_to_fail: type[SharePointConnector | S3Connector],
         method_to_fail: str,
-        s3: boto3.client,
+        s3: S3Client,
     ) -> None:
         """Test that validate_plan raises ProcessingError for an invalid plan."""
         upload_sp_engine = self.setup_engine("sharepoint", s3)
@@ -185,7 +190,7 @@ class TestEngines:
         assert "Validation failed with 1 error(s)" in str(exc_info.value)
 
     def test_upload_sharepoint_validation_plan_multi_invalid(
-        self, s3: boto3.client
+        self, s3: S3Client
     ) -> None:
         """Test that validate_plan raises ProcessingError for multiple issues."""
         upload_sp_engine = self.setup_engine("sharepoint", s3)
@@ -213,7 +218,7 @@ class TestEngines:
         assert "SharePoint validation failed" in str(exc_info.value)
         assert "Validation failed with 2 error(s)" in str(exc_info.value)
 
-    def test_upload_sharepoint_download_file(self, s3: boto3.client) -> None:
+    def test_upload_sharepoint_download_file(self, s3: S3Client) -> None:
         """Test that download_file fetches the correct bytes from S3."""
         with (
             patch.object(
@@ -228,7 +233,7 @@ class TestEngines:
         mock_update_key.assert_called_once_with(S3_KEY)
         mock_download.assert_called_once_with()
 
-    def test_upload_sharepoint_upload_file(self, s3: boto3.client) -> None:
+    def test_upload_sharepoint_upload_file(self, s3: S3Client) -> None:
         """Test that upload_file calls the correct SharePoint methods."""
         with (
             patch.object(
@@ -258,7 +263,7 @@ class TestEngines:
         assert target_url == FAKE_URL
 
     def test_upload_sharepoint_validate_plan_allows_missing_destination_folder(
-        self, s3: boto3.client
+        self, s3: S3Client
     ) -> None:
         """validate_plan allows missing SharePoint folders that will be auto-created."""
         upload_sp_engine = self.setup_engine("sharepoint", s3)
@@ -278,7 +283,7 @@ class TestEngines:
                 source="reports/2026/file.csv", destination="path/to/file.csv"
             )
 
-    def test_upload_sharepoint_delete_source_file(self, s3: boto3.client) -> None:
+    def test_upload_sharepoint_delete_source_file(self, s3: S3Client) -> None:
         """Test that delete_source_file calls the correct S3 method."""
         with (
             patch.object(S3Connector, "set_key") as mock_update_key,
@@ -290,7 +295,7 @@ class TestEngines:
         mock_update_key.assert_called_once_with(S3_KEY)
         mock_delete_object.assert_called_once_with()
 
-    def test_upload_sharepoint_archive_source_file(self, s3: boto3.client) -> None:
+    def test_upload_sharepoint_archive_source_file(self, s3: S3Client) -> None:
         """archive_source_file sets archive key and archives source object in S3."""
         archive_folder = "archive/reports/2026"
 
@@ -304,7 +309,7 @@ class TestEngines:
         mock_set_archive_key.assert_called_once_with("archive/reports/2026/file1.csv")
         mock_archive_object.assert_called_once_with(123)
 
-    def test_upload_sharepoint_copy_empty_file(self, s3: boto3.client) -> None:
+    def test_upload_sharepoint_copy_empty_file(self, s3: S3Client) -> None:
         """Copy calls archive_source_file when source_handling is archive."""
         with (
             patch.object(
@@ -335,7 +340,7 @@ class TestEngines:
             source="reports/2026/file.csv", destination="path/to/file.csv"
         )
 
-    def test_upload_sharepoint_copy_archive_option(self, s3: boto3.client) -> None:
+    def test_upload_sharepoint_copy_archive_option(self, s3: S3Client) -> None:
         """Copy calls archive_source_file when source_handling is archive."""
         with (
             patch.object(
@@ -380,9 +385,7 @@ class TestEngines:
             "reports/2026/file.csv", "archive/path", len(b"file content")
         )
 
-    def test_upload_sharepoint_copy_archive_without_folder(
-        self, s3: boto3.client
-    ) -> None:
+    def test_upload_sharepoint_copy_archive_without_folder(self, s3: S3Client) -> None:
         """Copy raises when source_handling is archive but archive_folder is missing."""
         upload_sp_engine = self.setup_engine("sharepoint", s3)
 
@@ -404,7 +407,7 @@ class TestEngines:
         ],
     )
     def test_upload_sharepoint_copy_delete_option(
-        self, exp_delete_calls: int, *, delete: bool, s3: boto3.client
+        self, exp_delete_calls: int, *, delete: bool, s3: S3Client
     ) -> None:
         """Test that copy executes the upload process without errors."""
         with (
@@ -445,7 +448,7 @@ class TestEngines:
         )
         assert mock_delete_object.call_count == exp_delete_calls
 
-    def test_upload_sharepoint_copy_no_delete_option(self, s3: boto3.client) -> None:
+    def test_upload_sharepoint_copy_no_delete_option(self, s3: S3Client) -> None:
         """Test that copy executes the upload process without errors."""
         with (
             patch.object(
@@ -483,7 +486,7 @@ class TestEngines:
         )
         assert mock_delete_object.call_count == 0
 
-    def test_upload_s3_list_source_files(self, s3: boto3.client) -> None:
+    def test_upload_s3_list_source_files(self, s3: S3Client) -> None:
         """list_source_files returns all S3 object keys from the source bucket."""
         with patch.object(
             SharePointConnector,
@@ -518,7 +521,7 @@ class TestEngines:
             exclude_ext=["xlsx"],
         )
 
-    def test_upload_s3_validate_plan_valid(self, s3: boto3.client) -> None:
+    def test_upload_s3_validate_plan_valid(self, s3: S3Client) -> None:
         """Test that validate_plan returns True for valid plans."""
         upload_s3_engine = self.setup_engine("s3", s3)
 
@@ -542,7 +545,7 @@ class TestEngines:
         self,
         object_to_fail: type[SharePointConnector | S3Connector],
         method_to_fail: str,
-        s3: boto3.client,
+        s3: S3Client,
     ) -> None:
         """Test that validate_plan raises ProcessingError for an invalid plan."""
         upload_s3_engine = self.setup_engine("s3", s3)
@@ -564,7 +567,7 @@ class TestEngines:
         assert "Validation failed" in str(exc_info.value)
         assert "Validation failed with 1 error(s)" in str(exc_info.value)
 
-    def test_upload_s3_validation_plan_multi_invalid(self, s3: boto3.client) -> None:
+    def test_upload_s3_validation_plan_multi_invalid(self, s3: S3Client) -> None:
         """Test that validate_plan raises ProcessingError for multiple issues."""
         upload_s3_engine = self.setup_engine("s3", s3)
 
@@ -589,7 +592,7 @@ class TestEngines:
         assert "SharePoint validation failed" in str(exc_info.value)
         assert "Validation failed with 2 error(s)" in str(exc_info.value)
 
-    def test_upload_s3_download_file(self, s3: boto3.client) -> None:
+    def test_upload_s3_download_file(self, s3: S3Client) -> None:
         """Test that download_file fetches the correct bytes from SharePoint."""
         with (
             patch.object(
@@ -608,7 +611,7 @@ class TestEngines:
         mock_download_url.assert_called_once_with()
         mock_fetch_file.assert_called_once_with()
 
-    def test_upload_s3_upload_file(self, s3: boto3.client) -> None:
+    def test_upload_s3_upload_file(self, s3: S3Client) -> None:
         """Test that upload_file calls the correct S3 methods."""
         with (
             patch.object(S3Connector, "set_key") as mock_update_key,
@@ -625,7 +628,7 @@ class TestEngines:
         mock_verify_upload.assert_called_once_with(len(b"Test content"), "destination")
         assert target_url == f"s3://{S3_BUCKET_NAME}/{SP_FILE_PATH}"
 
-    def test_upload_s3_copy_empty_file(self, s3: boto3.client) -> None:
+    def test_upload_s3_copy_empty_file(self, s3: S3Client) -> None:
         """Copy calls archive_source_file when source_handling is archive."""
         with (
             patch.object(
@@ -654,7 +657,7 @@ class TestEngines:
             source="reports/2026/file.csv", destination="path/to/file.csv"
         )
 
-    def test_upload_s3_copy_archive_option(self, s3: boto3.client) -> None:
+    def test_upload_s3_copy_archive_option(self, s3: S3Client) -> None:
         """Copy calls archive_source_file when source_handling is archive."""
         with (
             patch.object(
@@ -697,7 +700,7 @@ class TestEngines:
             "reports/2026/file.csv", "archive/path", len(b"file content")
         )
 
-    def test_upload_s3_copy_archive_without_folder(self, s3: boto3.client) -> None:
+    def test_upload_s3_copy_archive_without_folder(self, s3: S3Client) -> None:
         """Copy raises when source_handling is archive but archive_folder is missing."""
         upload_s3_engine = self.setup_engine("s3", s3)
 
@@ -719,7 +722,7 @@ class TestEngines:
         ],
     )
     def test_upload_s3_copy_delete_option(
-        self, exp_delete_calls: int, *, delete: bool, s3: boto3.client
+        self, exp_delete_calls: int, *, delete: bool, s3: S3Client
     ) -> None:
         """Test that copy executes the upload process without errors."""
         with (
@@ -760,7 +763,7 @@ class TestEngines:
         )
         assert mock_delete_object.call_count == exp_delete_calls
 
-    def test_upload_s3_copy_no_delete_option(self, s3: boto3.client) -> None:
+    def test_upload_s3_copy_no_delete_option(self, s3: S3Client) -> None:
         """Test that copy executes the upload process without errors."""
         with (
             patch.object(
@@ -798,7 +801,7 @@ class TestEngines:
         )
         assert mock_delete_object.call_count == 0
 
-    def test_upload_s3_archive_source_file(self, s3: boto3.client) -> None:
+    def test_upload_s3_archive_source_file(self, s3: S3Client) -> None:
         """archive_source_file copies sourceto archive folder path in SharePoint."""
         archive_folder = "archive/reports/2026"
 
@@ -814,7 +817,7 @@ class TestEngines:
         mock_set_archive_url.assert_called_once_with(archive_folder)
         mock_archive_file.assert_called_once_with(123)
 
-    def test_upload_s3_delete_source_file(self, s3: boto3.client) -> None:
+    def test_upload_s3_delete_source_file(self, s3: S3Client) -> None:
         """Test that delete_source_file calls the correct SharePoint method."""
         with (
             patch.object(

@@ -34,7 +34,7 @@ def validate_newer_version(version: str | None = None, url: str = prod_url) -> N
     candidate = Version(resolved_version)
     check_url(url)
     try:
-        with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 using check url first # nosec
+        with urllib.request.urlopen(url, timeout=30) as response:  # nosec
             data = json.load(response)
     except urllib.error.HTTPError as error:
         if error.code == MISSING_ERROR_CODE:
@@ -60,9 +60,9 @@ def check_test_version_exists(version: str | None = None, url: str = test_url) -
 
     try:
         check_url(url)
-        with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 using check url first # nosec -
+        with urllib.request.urlopen(url, timeout=30) as response:  # nosec -
             data = json.load(response)
-    except Exception:  # noqa: BLE001 just returning bool
+    except Exception:
         echo("false")
     else:
         exists = resolved_version in data.get("releases", {})

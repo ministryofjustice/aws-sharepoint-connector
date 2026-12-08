@@ -29,7 +29,7 @@ def test_get_azure_token() -> None:
             secrets.SECRET_AZURE_CLIENT_ID.get_secret_value(),
             secrets.SECRET_AZURE_CLIENT_SECRET.get_secret_value(),
         )
-    assert token == "fake-token"  # noqa: S105  # nosec: B105
+    assert token == "fake-token"  # nosec: B105
 
 
 @pytest.mark.parametrize(

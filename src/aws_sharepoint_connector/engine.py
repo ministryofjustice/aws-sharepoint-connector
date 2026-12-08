@@ -1,10 +1,12 @@
 """Engine module for handling file transfers between S3 and SharePoint."""
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Literal
 
 import boto3
 
@@ -27,6 +29,9 @@ from aws_sharepoint_connector.utils import (
     setup_logger,
     validate_path,
 )
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
 
 log = setup_logger()
 
@@ -82,7 +87,7 @@ class Engine(ABC):
     bucket: S3Bucket
     sharepoint_connector: SharePointConnector = field(init=False)
     s3_connector: S3Connector = field(init=False)
-    s3_client: Any = field(init=False, repr=False)
+    s3_client: S3Client = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         """Post-initialization to create S3 and SharePoint connectors."""

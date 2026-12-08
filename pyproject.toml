@@ -25,6 +25,9 @@ Repository = "https://github.com/ministryofjustice/aws-sharepoint-connector"
 
 [dependency-groups]
 dev = [
+    "bandit>=1.9.4",
+    "boto3-stubs[s3]>=1.44.15",
+    "detect-secrets>=1.5.0",
     "mypy>=2.4.1",
     "prek>=0.5.12",
     "ruff>=0.16.0",
@@ -60,6 +63,10 @@ explicit_package_bases = true
 warn_unused_ignores = true
 show_error_codes = true
 mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = "botocore.exceptions"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "--cov=src --cov-report=term-missing --cov-fail-under=95"
